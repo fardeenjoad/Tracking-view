@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Connection Test</title>
+  </head>
+  <body>
+    <h1>Frontend-Backend Connection Test</h1>
+    <button id="testButton">Test Connection</button>
+    <div id="result"></div>
+
+    <script>
+      document
+        .getElementById("testButton")
+        .addEventListener("click", async () => {
+          const resultDiv = document.getElementById("result");
+          resultDiv.innerHTML = "<p>Testing connection...</p>";
+
+          try {
+            // Test health endpoint
+            const healthResponse = await fetch("/health");
+            const healthData = await healthResponse.json();
+            resultDiv.innerHTML += `<p>Health check: ${JSON.stringify(
+              healthData
+            )}</p>`;
+
+            // Test API endpoint
+            const apiResponse = await fetch("/api/auth/login", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                email: "test@example.com",
+                password: "test123",
+              }),
+            });
+
+            const apiData = await apiResponse.json();
+            resultDiv.innerHTML += `<p>API test: ${JSON.stringify(
+              apiData
+            )}</p>`;
+
+            resultDiv.innerHTML +=
+              '<p style="color: green;">Connection test completed successfully!</p>';
+          } catch (error) {
+            resultDiv.innerHTML += `<p style="color: red;">Connection test failed: ${error.message}</p>`;
+            console.error("Connection test failed:", error);
+          }
+        });
+    </script>
+  </body>
+</html>
