@@ -69,19 +69,24 @@ export const createItem = async (req: Request, res: Response): Promise<Response>
   try {
     const { name, quantity, unit, price, lowStockThreshold } = req.body;
 
-    if (!req.user) {
+    // Get user ID from Clerk authentication
+    const auth = (req as any).auth;
+    
+    if (!auth || !auth.userId) {
       return res.status(401).json({
         success: false,
         message: 'User not authenticated'
       });
     }
 
+    // Create inventory item with addedBy field
     const result = await InventoryService.create({
       name,
       quantity,
       unit,
       price,
-      lowStockThreshold
+      lowStockThreshold,
+      addedBy: auth.userId // ✅ Pass Clerk user ID
     });
 
     return res.status(201).json({

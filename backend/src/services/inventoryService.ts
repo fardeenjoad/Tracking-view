@@ -6,6 +6,7 @@ interface InventoryData {
   unit: string;
   price: number;
   lowStockThreshold?: number;
+  addedBy: string; // ✅ Required field
 }
 
 interface UpdateInventoryData {
@@ -94,12 +95,26 @@ export class InventoryService {
 
   static async create(data: InventoryData) {
     try {
+      // ✅ Validate required field
+      if (!data.addedBy) {
+        throw new Error('User ID (addedBy) is required');
+      }
+
       // Set default low stock threshold if not provided
       if (!data.lowStockThreshold) {
         data.lowStockThreshold = Math.max(1, Math.floor(data.quantity * 0.1));
       }
 
-      const item = new Inventory(data);
+      // Create inventory item with all fields including addedBy
+      const item = new Inventory({
+        name: data.name,
+        quantity: data.quantity,
+        unit: data.unit,
+        price: data.price,
+        lowStockThreshold: data.lowStockThreshold,
+        addedBy: data.addedBy // ✅ Include addedBy field
+      });
+      
       await item.save();
 
       return {

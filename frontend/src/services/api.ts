@@ -1,15 +1,11 @@
 // Advanced API service for connecting frontend to backend
 const API_BASE_URL = '/api';
 
-// Helper function to get token from localStorage
-const getToken = (): string | null => {
-  return localStorage.getItem('token');
-};
-
 // Helper function to remove token and redirect to login
 export const clearAuthData = (): void => {
-  localStorage.removeItem('token');
-  window.location.href = '/login';
+  // With Clerk, sign out is handled by the Clerk component
+  // This function is kept for compatibility
+  console.log('Sign out handled by Clerk');
 };
 
 // Helper function to handle API responses
@@ -17,10 +13,11 @@ const handleResponse = async (response: Response) => {
   const data = await response.json();
   
   if (!response.ok) {
-    // If unauthorized, clear auth data and redirect
+    // If unauthorized, let Clerk handle the session expiration
+    // Don't automatically redirect or clear auth data
     if (response.status === 401) {
-      clearAuthData();
-      throw new Error('Session expired. Please login again.');
+      // Just throw the error without clearing auth data
+      throw new Error(data.message || 'Unauthorized access');
     }
     throw new Error(data.message || 'An error occurred');
   }
@@ -28,24 +25,33 @@ const handleResponse = async (response: Response) => {
   return data;
 };
 
+// Helper function to get auth token
+let authTokenGetter: (() => Promise<string | null>) | null = null;
+
+export const setAuthTokenGetter = (getter: () => Promise<string | null>) => {
+  authTokenGetter = getter;
+};
+
+export const getAuthToken = async (): Promise<string | null> => {
+  console.log("Getting auth token, auth token getter available:", !!authTokenGetter);
+  if (authTokenGetter) {
+    try {
+      const token = await authTokenGetter();
+      console.log("API service retrieved token:", token ? "[TOKEN_PRESENT]" : "NULL");
+      return token;
+    } catch (error) {
+      console.error("Error getting auth token:", error);
+      return null;
+    }
+  }
+  console.log("No auth token getter available");
+  return null;
+};
+
 // Auth API
 export const authAPI = {
-  login: async (email: string, password: string) => {
-    const response = await fetch(`${API_BASE_URL}/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ email, password }),
-    });
-    
-    return handleResponse(response);
-  },
-  
-
-  
   getProfile: async () => {
-    const token = getToken();
+    const token = await getAuthToken();
     if (!token) {
       throw new Error('No authentication token found');
     }
@@ -63,9 +69,13 @@ export const authAPI = {
 // Staff API
 export const staffAPI = {
   getAll: async (params?: { page?: number; limit?: number; search?: string }) => {
-    const token = getToken();
+    console.log("Staff API getAll called");
+    const token = await getAuthToken();
+    console.log("Staff API getAll called with token:", token ? "[TOKEN_PRESENT]" : "NULL");
+    
     if (!token) {
-      throw new Error('No authentication token found');
+      console.log("No token available, throwing error");
+      throw new Error('No authentication token found. Please login again.');
     }
     
     const searchParams = new URLSearchParams();
@@ -79,13 +89,14 @@ export const staffAPI = {
       },
     });
     
+    console.log("Staff API request sent with Authorization header");
     return handleResponse(response);
   },
   
   getById: async (id: string) => {
-    const token = getToken();
+    const token = await getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new Error('No authentication token found. Please login again.');
     }
     
     const response = await fetch(`${API_BASE_URL}/staff/${id}`, {
@@ -98,9 +109,9 @@ export const staffAPI = {
   },
   
   create: async (staffData: { name: string; email: string; password: string; role: string; phone?: string }) => {
-    const token = getToken();
+    const token = await getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new Error('No authentication token found. Please login again.');
     }
     
     const response = await fetch(`${API_BASE_URL}/staff`, {
@@ -116,9 +127,9 @@ export const staffAPI = {
   },
   
   update: async (id: string, staffData: { name?: string; email?: string; role?: string; phone?: string }) => {
-    const token = getToken();
+    const token = await getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new Error('No authentication token found. Please login again.');
     }
     
     const response = await fetch(`${API_BASE_URL}/staff/${id}`, {
@@ -134,9 +145,9 @@ export const staffAPI = {
   },
   
   delete: async (id: string) => {
-    const token = getToken();
+    const token = await getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new Error('No authentication token found. Please login again.');
     }
     
     const response = await fetch(`${API_BASE_URL}/staff/${id}`, {
@@ -153,9 +164,9 @@ export const staffAPI = {
 // Inventory API
 export const inventoryAPI = {
   getAll: async (params?: { page?: number; limit?: number; search?: string; lowStockOnly?: boolean }) => {
-    const token = getToken();
+    const token = await getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new Error('No authentication token found. Please login again.');
     }
     
     const searchParams = new URLSearchParams();
@@ -174,9 +185,9 @@ export const inventoryAPI = {
   },
   
   getLowStock: async () => {
-    const token = getToken();
+    const token = await getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new Error('No authentication token found. Please login again.');
     }
     
     const response = await fetch(`${API_BASE_URL}/inventory/low-stock`, {
@@ -189,9 +200,9 @@ export const inventoryAPI = {
   },
   
   getById: async (id: string) => {
-    const token = getToken();
+    const token = await getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new Error('No authentication token found. Please login again.');
     }
     
     const response = await fetch(`${API_BASE_URL}/inventory/${id}`, {
@@ -204,9 +215,9 @@ export const inventoryAPI = {
   },
   
   create: async (itemData: { name: string; quantity: number; unit: string; price: number; lowStockThreshold?: number }) => {
-    const token = getToken();
+    const token = await getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new Error('No authentication token found. Please login again.');
     }
     
     const response = await fetch(`${API_BASE_URL}/inventory`, {
@@ -222,9 +233,9 @@ export const inventoryAPI = {
   },
   
   update: async (id: string, itemData: { name?: string; quantity?: number; unit?: string; price?: number; lowStockThreshold?: number }) => {
-    const token = getToken();
+    const token = await getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new Error('No authentication token found. Please login again.');
     }
     
     const response = await fetch(`${API_BASE_URL}/inventory/${id}`, {
@@ -240,9 +251,9 @@ export const inventoryAPI = {
   },
   
   delete: async (id: string) => {
-    const token = getToken();
+    const token = await getAuthToken();
     if (!token) {
-      throw new Error('No authentication token found');
+      throw new Error('No authentication token found. Please login again.');
     }
     
     const response = await fetch(`${API_BASE_URL}/inventory/${id}`, {

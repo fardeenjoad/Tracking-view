@@ -5,8 +5,8 @@ export interface IInventoryItem extends Document {
   quantity: number;
   unit: string;
   price: number;
-  addedBy: mongoose.Types.ObjectId;
   lowStockThreshold?: number;
+  addedBy: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,9 +33,8 @@ const InventorySchema: Schema = new Schema({
     min: 0
   },
   addedBy: {
-    type: Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
+    type: String, 
+    required: [true, 'User ID is required']
   },
   lowStockThreshold: {
     type: Number,

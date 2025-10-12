@@ -1,8 +1,5 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Card,
   CardContent,
@@ -11,17 +8,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Coffee } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
 import cafeHero from "@/assets/cafe-hero.jpg";
 import { useAuth } from "@/contexts/AuthContext";
+import { SignIn } from "@clerk/clerk-react";
 
 const Login = () => {
   const navigate = useNavigate();
-  const { login, isAuthenticated, user } = useAuth();
-  const { toast } = useToast();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { isAuthenticated, user } = useAuth();
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -29,20 +22,6 @@ const Login = () => {
       navigate("/dashboard");
     }
   }, [isAuthenticated, user, navigate]);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-
-    try {
-      await login(email, password);
-      // Navigation will happen in the useEffect above
-    } catch (error: any) {
-      // Error is handled in the auth context
-    } finally {
-      setLoading(false);
-    }
-  };
 
   if (isAuthenticated) {
     return null; // or a loading spinner
@@ -83,35 +62,13 @@ const Login = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="admin@cafe.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  disabled={loading}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  disabled={loading}
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Logging in..." : "Login"}
-              </Button>
-            </form>
+            <div className="flex justify-center">
+              <SignIn
+                routing="virtual"
+                signUpUrl="/sign-up"
+                fallbackRedirectUrl="/dashboard"
+              />
+            </div>
           </CardContent>
         </Card>
       </div>

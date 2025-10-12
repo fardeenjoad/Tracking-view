@@ -1,73 +1,17 @@
 import { Request, Response } from 'express';
-import { AuthService } from '../services/authService';
 import logger from '../utils/logger';
-
-export const register = async (req: Request, res: Response): Promise<Response> => {
-  try {
-    const { name, email, password, role, phone } = req.body;
-
-    const result = await AuthService.register({
-      name,
-      email,
-      password,
-      role: role || 'staff',
-      phone
-    });
-
-    return res.status(201).json({
-      success: true,
-      message: 'User registered successfully',
-      data: result.data
-    });
-  } catch (error: any) {
-    logger.error('Registration error:', error);
-    if (error.message === 'User already exists with this email') {
-      return res.status(400).json({
-        success: false,
-        message: error.message
-      });
-    }
-    return res.status(500).json({
-      success: false,
-      message: error.message || 'Internal server error'
-    });
-  }
-};
 
 export const login = async (req: Request, res: Response): Promise<Response> => {
   try {
-    // Log the raw request body for debugging
-    logger.info('Raw login request body:', { body: req.body });
-    
-    const { email, password } = req.body;
-    
-    // Log the parsed request body for debugging
-    logger.info('Login request body:', { email, password: password ? '[REDACTED]' : 'undefined' });
-    
-    // Check if email and password are provided
-    if (!email || !password) {
-      logger.warn('Missing email or password in login request');
-      return res.status(400).json({
-        success: false,
-        message: 'Email and password are required'
-      });
-    }
-
-    const result = await AuthService.login({ email, password });
-
+    // With Clerk, login is handled on the frontend
+    // This endpoint is kept for compatibility but will return a message
     return res.status(200).json({
       success: true,
-      message: 'Login successful',
-      data: result.data
+      message: 'Login with Clerk is handled on the frontend. Please use the Clerk login component.',
+      data: null
     });
   } catch (error: any) {
     logger.error('Login error:', error);
-    if (error.message === 'Invalid credentials') {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid email or password'
-      });
-    }
     return res.status(500).json({
       success: false,
       message: error.message || 'Internal server error'
@@ -77,30 +21,47 @@ export const login = async (req: Request, res: Response): Promise<Response> => {
 
 export const getProfile = async (req: Request, res: Response): Promise<Response> => {
   try {
-    if (!req.user) {
+    // With Clerk, we get user info from the auth object added by middleware
+    if (!(req as any).auth) {
       return res.status(401).json({
         success: false,
         message: 'User not authenticated'
       });
     }
 
-    const userId = req.user._id as unknown as string;
-    const result = await AuthService.getProfile(userId);
-
+    const auth = (req as any).auth;
+    
+    // Return the user info from Clerk
     return res.status(200).json({
       success: true,
       data: {
-        user: result.data
+        user: {
+          id: auth.userId,
+          name: auth.name,
+          email: auth.email,
+          role: auth.role
+        }
       }
     });
   } catch (error: any) {
     logger.error('Get profile error:', error);
-    if (error.message === 'User not found') {
-      return res.status(404).json({
-        success: false,
-        message: error.message
-      });
-    }
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Internal server error'
+    });
+  }
+};
+
+// This endpoint is kept for compatibility but will be handled by Clerk
+export const register = async (req: Request, res: Response): Promise<Response> => {
+  try {
+    return res.status(200).json({
+      success: true,
+      message: 'Registration is handled by Clerk. Please use the Clerk signup component.',
+      data: null
+    });
+  } catch (error: any) {
+    logger.error('Registration error:', error);
     return res.status(500).json({
       success: false,
       message: error.message || 'Internal server error'

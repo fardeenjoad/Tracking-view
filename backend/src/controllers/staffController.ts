@@ -59,6 +59,14 @@ export const createStaff = async (req: Request, res: Response): Promise<Response
   try {
     const { name, email, password, role, phone } = req.body;
 
+    // Validation
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name, email and password are required'
+      });
+    }
+
     const result = await StaffService.create({
       name,
       email,
@@ -90,9 +98,21 @@ export const createStaff = async (req: Request, res: Response): Promise<Response
 export const updateStaff = async (req: Request, res: Response): Promise<Response> => {
   try {
     const { id } = req.params;
-    const { name, email, role, phone } = req.body;
+    const { name, role, phone } = req.body;
 
-    const result = await StaffService.update(id, { name, email, role, phone });
+    // Split name into firstName and lastName
+    const nameParts = name ? name.split(' ') : [];
+    const updateData: any = {};
+    
+    if (nameParts.length > 0) {
+      updateData.firstName = nameParts[0];
+      updateData.lastName = nameParts.slice(1).join(' ');
+    }
+    
+    if (role) updateData.role = role;
+    if (phone) updateData.phone = phone;
+
+    const result = await StaffService.update(id, updateData);
 
     return res.status(200).json({
       success: true,

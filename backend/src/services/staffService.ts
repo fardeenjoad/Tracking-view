@@ -1,4 +1,9 @@
-import User from '../models/User';
+// services/staffService.ts
+import { createClerkClient } from '@clerk/clerk-sdk-node';
+import { CLERK_SECRET_KEY } from '../config/env';
+import logger from '../utils/logger';
+
+const clerkClient = createClerkClient({ secretKey: CLERK_SECRET_KEY });
 
 interface StaffData {
   name: string;
@@ -9,8 +14,8 @@ interface StaffData {
 }
 
 interface UpdateStaffData {
-  name?: string;
-  email?: string;
+  firstName?: string;
+  lastName?: string;
   role?: string;
   phone?: string;
 }
@@ -18,30 +23,30 @@ interface UpdateStaffData {
 export class StaffService {
   static async getAll(page: number = 1, limit: number = 10, search?: string) {
     try {
-      // Create filter object
-      const filter: any = { role: { $ne: 'admin' } }; // Exclude admins from staff list
-      
-      // Add search functionality
-      if (search) {
-        filter.$or = [
-          { name: { $regex: search, $options: 'i' } },
-          { email: { $regex: search, $options: 'i' } },
-          { phone: { $regex: search, $options: 'i' } }
-        ];
-      }
+      // Get all users from Clerk
+      const response = await clerkClient.users.getUserList({
+        limit: limit,
+        offset: (page - 1) * limit,
+        query: search || undefined // Search by email or name
+      });
 
-      // Calculate skip for pagination
-      const skip = (page - 1) * limit;
+      // Filter out admins if needed
+      const staff = response.data
+        .filter(user => {
+          const role = user.publicMetadata?.role as string;
+          return role !== 'admin'; // Exclude admins from staff list
+        })
+        .map(user => ({
+          id: user.id,
+          name: `${user.firstName || ''} ${user.lastName || ''}`.trim(),
+          email: user.emailAddresses[0]?.emailAddress || '',
+          phone: user.phoneNumbers[0]?.phoneNumber || '',
+          role: user.publicMetadata?.role || 'staff',
+          createdAt: new Date(user.createdAt)
+        }));
 
-      // Get staff members
-      const staff = await User.find(filter)
-        .select('-password')
-        .skip(skip)
-        .limit(limit)
-        .sort({ createdAt: -1 });
-
-      // Get total count for pagination
-      const total = await User.countDocuments(filter);
+      // Get total count (approximate)
+      const totalCount = response.totalCount || staff.length;
 
       return {
         success: true,
@@ -50,53 +55,78 @@ export class StaffService {
           pagination: {
             page,
             limit,
-            total,
-            pages: Math.ceil(total / limit)
+            total: totalCount,
+            pages: Math.ceil(totalCount / limit)
           }
         }
       };
     } catch (error: any) {
+      logger.error('Failed to fetch staff from Clerk:', error);
       throw new Error(error.message || 'Failed to fetch staff');
     }
   }
 
   static async getById(id: string) {
     try {
-      const staff = await User.findById(id).select('-password');
-      if (!staff) {
+      const user = await clerkClient.users.getUser(id);
+      
+      if (!user) {
         throw new Error('Staff member not found');
       }
+
+      const staff = {
+        id: user.id,
+        name: `${user.firstName || ''} ${user.lastName || ''}`.trim(),
+        email: user.emailAddresses[0]?.emailAddress || '',
+        phone: user.phoneNumbers[0]?.phoneNumber || '',
+        role: user.publicMetadata?.role || 'staff',
+        createdAt: new Date(user.createdAt)
+      };
 
       return {
         success: true,
         data: staff
       };
     } catch (error: any) {
+      logger.error('Failed to fetch staff by ID from Clerk:', error);
       throw new Error(error.message || 'Failed to fetch staff member');
     }
   }
 
   static async create(data: StaffData) {
     try {
-      // Check if staff already exists
-      const existingStaff = await User.findOne({ email: data.email });
-      if (existingStaff) {
-        throw new Error('Staff member already exists with this email');
-      }
+      // Create user in Clerk
+      const user = await clerkClient.users.createUser({
+        emailAddress: [data.email],
+        password: data.password,
+        firstName: data.name.split(' ')[0],
+        lastName: data.name.split(' ').slice(1).join(' '),
+        phoneNumber: data.phone ? [data.phone] : undefined,
+        publicMetadata: {
+          role: data.role || 'staff'
+        }
+      });
 
-      // Create staff member
-      const staff = new User(data);
-      await staff.save();
-
-      // Remove password from response
-      const staffObject: any = staff.toObject();
-      delete staffObject.password;
+      const staff = {
+        id: user.id,
+        name: `${user.firstName || ''} ${user.lastName || ''}`.trim(),
+        email: user.emailAddresses[0]?.emailAddress || '',
+        phone: user.phoneNumbers[0]?.phoneNumber || '',
+        role: user.publicMetadata?.role || 'staff',
+        createdAt: new Date(user.createdAt)
+      };
 
       return {
         success: true,
-        data: staffObject
+        data: staff
       };
     } catch (error: any) {
+      logger.error('Failed to create staff in Clerk:', error);
+      
+      if (error.errors?.[0]?.code === 'form_identifier_exists') {
+        throw new Error('Staff member already exists with this email');
+      }
+      
       throw new Error(error.message || 'Failed to create staff member');
     }
   }
@@ -108,37 +138,56 @@ export class StaffService {
         throw new Error('Cannot change role to admin');
       }
 
-      const staff = await User.findByIdAndUpdate(
-        id,
-        { $set: data },
-        { new: true, runValidators: true }
-      ).select('-password');
+      const updateData: any = {};
+      
+      if (data.firstName) updateData.firstName = data.firstName;
+      if (data.lastName) updateData.lastName = data.lastName;
+      
+      // Update public metadata for role
+      if (data.role) {
+        updateData.publicMetadata = { role: data.role };
+      }
 
-      if (!staff) {
+      const user = await clerkClient.users.updateUser(id, updateData);
+
+      if (!user) {
         throw new Error('Staff member not found');
       }
+
+      const staff = {
+        id: user.id,
+        name: `${user.firstName || ''} ${user.lastName || ''}`.trim(),
+        email: user.emailAddresses[0]?.emailAddress || '',
+        phone: user.phoneNumbers[0]?.phoneNumber || '',
+        role: user.publicMetadata?.role || 'staff',
+        createdAt: new Date(user.createdAt)
+      };
 
       return {
         success: true,
         data: staff
       };
     } catch (error: any) {
+      logger.error('Failed to update staff in Clerk:', error);
       throw new Error(error.message || 'Failed to update staff member');
     }
   }
 
   static async delete(id: string) {
     try {
-      const staff = await User.findByIdAndDelete(id);
-      if (!staff) {
-        throw new Error('Staff member not found');
-      }
+      await clerkClient.users.deleteUser(id);
 
       return {
         success: true,
         message: 'Staff member deleted successfully'
       };
     } catch (error: any) {
+      logger.error('Failed to delete staff from Clerk:', error);
+      
+      if (error.status === 404) {
+        throw new Error('Staff member not found');
+      }
+      
       throw new Error(error.message || 'Failed to delete staff member');
     }
   }

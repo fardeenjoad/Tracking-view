@@ -6,7 +6,7 @@ import {
   updateStaff,
   deleteStaff
 } from '../controllers/staffController';
-import { authenticate, authorize } from '../middleware/auth';
+import { authenticateWithClerk, authorize } from '../middleware/clerkAuth';
 
 const router = express.Router();
 
@@ -15,34 +15,34 @@ const router = express.Router();
  * @desc    Get all staff members
  * @access  Private (Admin/Manager)
  */
-router.get('/', authenticate, authorize('admin', 'manager'), getAllStaff);
+router.get('/', authenticateWithClerk, authorize('admin', 'manager', 'staff'), getAllStaff);
 
 /**
  * @route   GET /api/staff/:id
  * @desc    Get a staff member by ID
  * @access  Private (Admin/Manager)
  */
-router.get('/:id', authenticate, authorize('admin', 'manager'), getStaffById);
+router.get('/:id', authenticateWithClerk, authorize('admin', 'manager', 'staff'), getStaffById);
 
 /**
  * @route   POST /api/staff
  * @desc    Create a new staff member
  * @access  Private (Admin)
  */
-router.post('/', authenticate, authorize('admin'), createStaff);
+router.post('/', authenticateWithClerk, authorize('admin'), createStaff);
 
 /**
  * @route   PUT /api/staff/:id
  * @desc    Update a staff member
  * @access  Private (Admin)
  */
-router.put('/:id', authenticate, authorize('admin'), updateStaff);
+router.put('/:id', authenticateWithClerk, authorize('admin'), updateStaff);
 
 /**
  * @route   DELETE /api/staff/:id
  * @desc    Delete a staff member
  * @access  Private (Admin)
  */
-router.delete('/:id', authenticate, authorize('admin'), deleteStaff);
+router.delete('/:id', authenticateWithClerk, authorize('admin'), deleteStaff);
 
 export default router;

@@ -7,7 +7,7 @@ import {
   deleteItem,
   getLowStockItems
 } from '../controllers/inventoryController';
-import { authenticate, authorize } from '../middleware/auth';
+import { authenticateWithClerk, authorize } from '../middleware/clerkAuth';
 
 const router = express.Router();
 
@@ -16,41 +16,41 @@ const router = express.Router();
  * @desc    Get all inventory items
  * @access  Private
  */
-router.get('/', authenticate, getAllItems);
+router.get('/', authenticateWithClerk, getAllItems);
 
 /**
  * @route   GET /api/inventory/low-stock
  * @desc    Get low stock inventory items
  * @access  Private
  */
-router.get('/low-stock', authenticate, getLowStockItems);
+router.get('/low-stock', authenticateWithClerk, getLowStockItems);
 
 /**
  * @route   GET /api/inventory/:id
  * @desc    Get an inventory item by ID
  * @access  Private
  */
-router.get('/:id', authenticate, getItemById);
+router.get('/:id', authenticateWithClerk, getItemById);
 
 /**
  * @route   POST /api/inventory
  * @desc    Create a new inventory item
  * @access  Private (Admin/Manager)
  */
-router.post('/', authenticate, authorize('admin', 'manager'), createItem);
+router.post('/', authenticateWithClerk, authorize('admin', 'manager', 'staff'), createItem);
 
 /**
  * @route   PUT /api/inventory/:id
  * @desc    Update an inventory item
  * @access  Private (Admin/Manager)
  */
-router.put('/:id', authenticate, authorize('admin', 'manager'), updateItem);
+router.put('/:id', authenticateWithClerk, authorize('admin', 'manager', 'staff'), updateItem);
 
 /**
  * @route   DELETE /api/inventory/:id
  * @desc    Delete an inventory item
  * @access  Private (Admin)
  */
-router.delete('/:id', authenticate, authorize('admin'), deleteItem);
+router.delete('/:id', authenticateWithClerk, authorize('admin'), deleteItem);
 
 export default router;
